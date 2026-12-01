@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K-AFC 1호 무인풀필먼트 시뮬레이터</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#161b23; --panel2:#1c232e; --line:#2a3341;
+  --tx:#e8edf4; --tx2:#9aa7b8; --acc:#4da3ff; --ok:#3ecf8e; --warn:#f5b944; --bad:#ff6b6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:'Segoe UI',Malgun Gothic,'Apple SD Gothic Neo',sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:18px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+header h1{font-size:17px;margin:0;letter-spacing:-.3px}
+header .sub{color:var(--tx2);font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav button{background:none;border:1px solid var(--line);color:var(--tx2);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:13px}
+nav button.on{background:var(--acc);border-color:var(--acc);color:#08121f;font-weight:700}
+main{padding:18px 22px 60px}
+section.tab{display:none}
+section.tab.on{display:block}
+h2{font-size:16px;margin:6px 0 10px}
+h3{font-size:14px;margin:14px 0 6px;color:var(--tx)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.muted{color:var(--tx2);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+th{color:var(--tx2);font-weight:600;font-size:12px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover td{background:#ffffff08}
+.btn{background:var(--acc);color:#08121f;border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:13px}
+.btn.gray{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+input,select{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:6px 8px;font-size:13px}
+input[type=number]{width:90px}
+label.fld{display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0;color:var(--tx2);font-size:13px}
+.kpi-row{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.kpi .v{font-size:22px;font-weight:800;letter-spacing:-.5px}
+.kpi .l{font-size:11px;color:var(--tx2);margin-top:2px}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700}
+.b-ok{background:#123b2c;color:var(--ok)} .b-warn{background:#3d2f10;color:var(--warn)} .b-bad{background:#3b1414;color:var(--bad)}
+.bar{display:flex;align-items:center;gap:8px;margin:3px 0}
+.bar .track{flex:1;height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
+.bar .fill{height:100%;border-radius:5px}
+.stgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.stcell{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
+.stcell.sel{border-color:var(--acc);background:#12283f}
+#anim3d{width:100%;height:620px;border-radius:12px;border:1px solid var(--line);position:relative;overflow:hidden;background:#0a0d12}
+#anim3d canvas{display:block}
+.animctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.timeline{width:100%;margin:6px 0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--tx2)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+svg text{font-size:11px;fill:var(--tx2)}
+.chartbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.logbox{background:#0a0e14;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:Consolas,monospace;font-size:11px;color:#9fb0c3;max-height:180px;overflow:auto;white-space:pre-wrap}
+.stlist{max-height:300px;overflow:auto}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{font-size:12px;color:var(--tx2);line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>K-AFC 1호 무인풀필먼트 시뮬레이터</h1>
+  <span class="sub">데이터 → 시뮬레이션 → 비교 → 판단 · 인천대 물류경진대회</span>
+  <nav id="tabs">
+    <button data-t="data" class="on">① 데이터(F1)</button>
+    <button data-t="config">② 구성·정책(F2)</button>
+    <button data-t="run">③ 실행(F3)</button>
+    <button data-t="anim">④ 3D 애니메이션(F4)</button>
+    <button data-t="kpi">⑤ KPI(F5)</button>
+    <button data-t="compare">⑥ 비교(F6)</button>
+    <button data-t="report">⑦ 리포트(F7)</button>
+  </nav>
+</header>
+<main>
+
+<!-- ============ F1 ============ -->
+<section class="tab on" id="tab-data">
+  <div class="card">
+    <h2>데이터 적재·검증 (F1)</h2>
+    <div class="note">제공 CSV 13종 + 기준정보 1종을 읽어 결함 유형·건수를 표시하고, 정제 규칙을 적용한 결과를 <code>out/</code>에 저장합니다.
+      &nbsp;<button class="btn" id="btn-validate">검증 실행</button> <span id="val-status" class="muted"></span></div>
+    <div id="diag-summary" class="kpi-row"></div>
+    <div class="grid2">
+      <div class="card"><h3>결함 유형·건수</h3><div id="diag-defects">—</div></div>
+      <div class="card"><h3>자동화 커버리지 진단(미션①)</h3><div id="diag-cov">—</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ F2 ============ -->
+<section class="tab" id="tab-config">
+  <div class="card">
+    <h2>구성·정책 설정 (F2)</h2>
+    <div class="note">시나리오 프리셋을 고르거나 구성(스테이션·bag 배분·로봇·충전기)과 정책(WIP·인력·옵션)을 바꿔 저장할 수 있습니다. CAPEX는 단가표(05_비용단가)로 즉시 계산됩니다.</div>
+    <div style="margin:10px 0">
+      <label class="fld">시나리오 프리셋
+        <select id="cfg-scenario">
+          <option value="S0">S0 — 벤더 주장 재현</option>
+          <option value="S1">S1 — PoC 반영</option>
+          <option value="S2" selected>S2 — 현실 운영(고장·잼·소모품·인력)</option>
+          <option value="G35">G35 — 2028 물량 +35%</option>
+          <option value="custom">사용자 정의</option>
+        </select></label>
+      <label class="fld">로봇 대수 <input type="number" id="cfg-robots" value="180" min="1" max="400"></label>
+      <label class="fld">WIP(동시 투입 주문) <input type="number" id="cfg-wip" value="6" min="1" max="20"></label>
+      <label class="fld">주간 인력 <input type="number" id="cfg-lday" value="2" min="0" max="10"></label>
+      <label class="fld">야간 인력 <input type="number" id="cfg-lnight" value="0" min="0" max="10"></label>
+      <label class="fld"><input type="checkbox" id="cfg-splicer"> 스플라이서(+0.38억/대)</label>
+      <label class="fld"><input type="checkbox" id="cfg-gripper"> 그리퍼 업그레이드(+0.45억/셀)</label>
+      <label class="fld"><input type="checkbox" id="cfg-dockrelax"> 도킹 순서 완화(정책)</label>
+      <label class="fld">롤 용량 배수 <input type="number" id="cfg-rollscale" value="1.0" step="0.1" min="0.2" max="3"></label>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>스테이션 구성 (P01~P20)</h3><div class="stgrid" id="st-grid"></div></div>
+      <div class="card"><h3>충전기 (C01~C30)</h3><div class="stgrid" id="ch-grid" style="grid-template-columns:repeat(6,1fr)"></div></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="kpi-row" id="capex-live"></div>
+      <div style="margin-top:8px">
+        <label class="fld">설정 이름 <input type="text" id="cfg-name" value="my_config" style="width:140px"></label>
+        <button class="btn" id="btn-savecfg">설정 저장</button>
+        <select id="cfg-load" style="min-width:160px"></select>
+        <button class="btn gray" id="btn-loadcfg">불러오기</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ F3 ============ -->
+<section class="tab" id="tab-run">
+  <div class="card">
+    <h2>시뮬레이션 실행 (F3)</h2>
+    <div class="note">부록 A 표준 규칙(R1~R11)으로 1주 연속 실행(11/9 00:00 시작, 마지막 주문 완료까지). 이벤트 로그는 <code>segments.bin</code>·<code>stations_events.csv</code>로 남습니다.</div>
+    <div style="margin:10px 0">
+      <label class="fld">실행 이름 <input type="text" id="run-name" value="my_run1" style="width:130px"></label>
+      <label class="fld">시나리오 <select id="run-scenario">
+        <option>S0</option><option>S1</option><option selected>S2</option><option>G35</option>
+      </select></label>
+      <label class="fld"><input type="checkbox" id="run-usecfg" checked> F2 현재 설정을 덮어쓰기(extra)로 적용</label>
+      <button class="btn" id="btn-run">실행</button>
+    </div>
+    <div class="logbox" id="run-log">—</div>
+    <h3>실행 목록</h3>
+    <div style="margin-bottom:8px"><button class="btn gray" id="btn-refresh-runs">새로고침</button></div>
+    <div id="runs-table">—</div>
+  </div>
+</section>
+
+<!-- ============ F4 ============ -->
+<section class="tab" id="tab-anim">
+  <div class="card">
+    <h2>레이아웃 애니메이션 (F4)</h2>
+    <div class="note">평면도/입체도에서 로봇 이동, 스테이션 상태(가동·대기·정지), 대기열을 재생합니다. 배속 조절과 특정 시각 이동이 가능합니다.
+      랙 20통로×2면×125열×22단=110,000 로케이션, 로봇 180대(Skypod), 스테이션 P슬롯, 충전기 C슬롯.</div>
+    <div class="animctl">
+      <label class="fld">실행 <select id="anim-run"></select></label>
+      <label class="fld">시작 시각(초) <input type="number" id="anim-t0" value="216000" step="900" style="width:110px"></label>
+      <label class="fld">윈도우(초) <select id="anim-win"><option>600</option><option selected>1800</option><option>3600</option></select></label>
+      <button class="btn" id="anim-load">구간 불러오기</button>
+      <span class="muted" id="anim-info"></span>
+    </div>
+    <div id="anim3d"></div>
+    <div class="animctl">
+      <button class="btn" id="anim-play">▶ 재생</button>
+      <button class="btn gray" id="anim-pause">❚❚</button>
+      <span class="muted">배속</span>
+      <select id="anim-speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option><option value="300">300×</option></select>
+      <input type="range" class="timeline" id="anim-slider" min="0" max="1800" value="0" step="1" style="flex:1">
+      <span class="muted" id="anim-clock" style="min-width:150px;font-variant-numeric:tabular-nums"></span>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:#3ecf8e"></span>로봇 작업중</span>
+      <span><span class="dot" style="background:#5b6b7d"></span>로봇 유휴</span>
+      <span><span class="dot" style="background:#4da3ff"></span>충전중</span>
+      <span><span class="dot" style="background:#ff6b6b"></span>고장</span>
+      <span><span class="dot" style="background:#f5b944"></span>빈(토트)</span>
+      <span><span class="dot" style="background:#b07cff"></span>스테이션 가동</span>
+      <span><span class="dot" style="background:#ff6b6b"></span>스테이션 정지</span>
+      <span class="muted" id="anim-stinfo"></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ F5 ============ -->
+<section class="tab" id="tab-kpi">
+  <div class="card">
+    <h2>KPI 대시보드 (F5)</h2>
+    <div class="animctl">
+      <label class="fld">실행 <select id="kpi-run"></select></label>
+      <button class="btn" id="kpi-load">불러오기</button>
+    </div>
+    <div class="kpi-row" id="kpi-cards"></div>
+    <div class="grid2">
+      <div class="chartbox"><h3>일자별 정시출고율(%)</h3><div id="ch-day"></div></div>
+      <div class="chartbox"><h3>웨이브별 정시출고율(%)</h3><div id="ch-wave"></div></div>
+      <div class="chartbox"><h3>시간대별 유입/처리량(건/h)</h3><div id="ch-hourly"></div></div>
+      <div class="chartbox"><h3>백로그·지연백로그(건)</h3><div id="ch-backlog"></div></div>
+      <div class="chartbox"><h3>로봇 가동률(%)</h3><div id="ch-robot"></div></div>
+      <div class="chartbox"><h3>스테이션별 로봇팔 상태(%)</h3><div id="ch-arm"></div></div>
+      <div class="chartbox"><h3>정지 원인(건)</h3><div id="ch-stops"></div></div>
+      <div class="chartbox"><h3>시간대별 스테이션 대기열(샘플)</h3><div id="ch-queue"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ F6 ============ -->
+<section class="tab" id="tab-compare">
+  <div class="card">
+    <h2>시나리오 비교 (F6)</h2>
+    <div class="note">2개 이상의 실행 결과를 나란히 비교하고, 구성 변경에 따른 CAPEX·OPEX를 자동 계산합니다(기준정보 05_비용단가, R10~R11).</div>
+    <div class="animctl"><button class="btn gray" id="cmp-refresh">실행 목록 새로고침</button><span class="muted">아래에서 비교할 실행을 체크하세요</span></div>
+    <div id="cmp-picks"></div>
+    <button class="btn" id="btn-compare">비교 실행</button>
+    <div id="cmp-table" style="margin-top:12px">—</div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="chartbox"><h3>정시출고율(최악 일자) 비교</h3><div id="ch-cmp-ot"></div></div>
+      <div class="chartbox"><h3>CAPEX 비교(억원, 한도 470)</h3><div id="ch-cmp-capex"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ F7 ============ -->
+<section class="tab" id="tab-report">
+  <div class="card">
+    <h2>병목·리스크 리포트 (F7)</h2>
+    <div class="animctl">
+      <label class="fld">실행 <select id="rep-run"></select></label>
+      <button class="btn" id="rep-load">생성</button>
+    </div>
+    <div id="rep-out">—</div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
+<script src="/static/three.min.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const fN=n=>(n==null||n==='')?'—':Number(n).toLocaleString('ko-KR');
+const fP=n=>n==null?'—':(+n).toFixed(2)+'%';
+let RUNS=[];
+function clockStr(t){const day=Math.floor(t/86400), s=Math.round(t%86400);
+  const hh=String(Math.floor(s/3600)).padStart(2,'0'), mm=String(Math.floor(s%3600/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
+  return `11/${9+day} ${hh}:${mm}:${ss}`;}
+
+/* ===== 탭 ===== */
+$$('#tabs button').forEach(b=>b.onclick=()=>{
+  $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+b.dataset.t));
+  if(b.dataset.t==='anim') resize3d();
+});
+
+/* ===== F1 ===== */
+$('#btn-validate').onclick=async()=>{
+  $('#val-status').innerHTML='<span class="spin"></span> 검증 실행 중(1~2분)…';
+  try{
+    const r=await(await fetch('/api/validate',{method:'POST'})).json();
+    const iv=setInterval(async()=>{
+      const j=await(await fetch('/api/job/'+r.job)).json();
+      $('#val-status').innerHTML=j.done?((j.rc===0)?'✅ 검증 완료 · 정제 결과 저장됨':'❌ 실패 rc='+j.rc):'<span class="spin"></span> 실행 중…';
+      if(j.done){clearInterval(iv);loadDiag();}
+    },2000);
+  }catch(e){$('#val-status').textContent='오류: '+e;}
+};
+function kvTable(rows,cols){ if(!rows||!rows.length) return '<div class="muted">—</div>';
+  const cs=cols||Object.keys(rows[0]);
+  return `<table><tr>${cs.map(c=>`<th>${c}</th>`).join('')}</tr>`+
+    rows.map(r=>`<tr>${cs.map(c=>`<td>${r[c]==null?'':r[c]}</td>`).join('')}</tr>`).join('')+'</table>';}
+async function loadDiag(){
+  try{
+    const d=await(await fetch('/api/diagnosis')).json();
+    const keyNum=(o)=>Object.entries(o||{}).filter(([k,v])=>typeof v==='number');
+    const cards=[];
+    const pick=['total_lines','total_orders','valid_orders','eligible_orders','auto_orders','coverage','pre_exc','cancel'];
+    for(const [k,v] of Object.entries(d)){
+      if(typeof v==='number') cards.push({l:k,v:fN(v)});
+      else if(v&&typeof v==='object'&&typeof v.rate==='number') cards.push({l:k,v:fP(v.rate)});
+      else if(v&&typeof v==='object'&&typeof v.n==='number') cards.push({l:k,v:fN(v.n)+(v.rate!=null?' ('+fP(v.rate)+')':'')});
+    }
+    $('#diag-summary').innerHTML=cards.slice(0,8).map(c=>`<div class="kpi"><div class="v">${c.v}</div><div class="l">${c.l}</div></div>`).join('');
+    // 결함 테이블: 문자열 키 중 리스트/객체형
+    let defs=[];
+    for(const [k,v] of Object.entries(d)){
+      if(Array.isArray(v)) defs.push({유형:k,내용:v.slice(0,6).join(', ')||'—',건수:v.length});
+      else if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length>2) defs.push({유형:k,내용:JSON.stringify(v).slice(0,120),건수:''});
+      else if(typeof v==='string') defs.push({유형:k,내용:v,건수:''});
+    }
+    $('#diag-defects').innerHTML=kvTable(defs.slice(0,40),['유형','건수','내용']);
+    $('#diag-cov').innerHTML='<div class="muted">진단 세부:</div><pre class="logbox" style="max-height:260px">'+JSON.stringify(d,null,1).slice(0,3000)+'</pre>';
+  }catch(e){ $('#diag-defects').textContent='검증 결과가 없습니다. [검증 실행]을 누르십시오.'; }
+}
+
+/* ===== F2 ===== */
+const B0_ST={P02:'S',P04:'M',P06:'S',P08:'L',P10:'S',P12:'M',P14:'S',P16:'L',P18:'S',P20:'M'};
+const B0_CH=['C01','C03','C04','C06','C09','C11','C13','C14','C17','C19','C20','C22','C24','C27','C28','C30'];
+let CFG={n_robots:180,wip:6,labor_day:2,labor_night:0,splicer:false,gripper:false,dock_relaxed:false,roll_cap_scale:1.0};
+let ST={...B0_ST}, CH=[...B0_CH];
+function buildGrids(){
+  const sg=$('#st-grid'); sg.innerHTML='';
+  for(let i=1;i<=20;i++){const s='P'+String(i).padStart(2,'0');
+    const d=document.createElement('div'); d.className='stcell'+(ST[s]?' sel':''); d.id='stc-'+s;
+    d.textContent=s+' · '+(ST[s]||'—');
+    d.onclick=()=>{const cyc=['','S','M','L']; ST[s]=cyc[(cyc.indexOf(ST[s])+1)%4];
+      d.className='stcell'+(ST[s]?' sel':''); d.textContent=s+' · '+(ST[s]||'—'); capexLive();};
+    sg.appendChild(d);}
+  const cg=$('#ch-grid'); cg.innerHTML='';
+  for(let i=1;i<=30;i++){const c='C'+String(i).padStart(2,'0');
+    const d=document.createElement('div'); d.className='stcell'+(CH.includes(c)?' sel':''); d.id='chc-'+c;
+    d.textContent=c; d.onclick=()=>{CH=CH.includes(c)?CH.filter(x=>x!==c):[...CH,c];
+      d.className='stcell'+(CH.includes(c)?' sel':''); capexLive();};
+    cg.appendChild(d);}
+}
+function capexLive(){
+  const nR=+$('#cfg-robots').value||0, nSt=Object.keys(ST).length, nCh=CH.length;
+  const grip=$('#cfg-gripper').checked, spl=$('#cfg-splicer').checked;
+  let hw=143.0+nR*0.85+nSt*8.3+nCh*0.2+(grip?0.45*nSt:0)+(spl?0.38*nSt:0);
+  const sw=hw*0.12, capex=hw+sw, maint=(hw-143)*0.05;
+  const labor=(+$('#cfg-lday').value||0)*1.5+(+$('#cfg-lnight').value||0)*2.0;
+  $('#capex-live').innerHTML=
+    `<div class="kpi"><div class="v">${capex.toFixed(1)}</div><div class="l">CAPEX(억원) ${capex<=470?'<span class="badge b-ok">한도内(≤470)</span>':'<span class="badge b-bad">한도 초과</span>'}</div></div>`+
+    `<div class="kpi"><div class="v">${hw.toFixed(1)}</div><div class="l">하드웨어</div></div>`+
+    `<div class="kpi"><div class="v">${sw.toFixed(1)}</div><div class="l">SW·통합(12%)</div></div>`+
+    `<div class="kpi"><div class="v">${(maint+labor).toFixed(1)}</div><div class="l">고정 OPEX(억원/년)</div></div>`;
+}
+function extraFromCFG(){
+  return {n_robots:+$('#cfg-robots').value, wip:+$('#cfg-wip').value,
+    labor_day:+$('#cfg-lday').value, labor_night:+$('#cfg-lnight').value,
+    splicer:$('#cfg-splicer').checked, gripper:$('#cfg-gripper').checked,
+    dock_relaxed:$('#cfg-dockrelax').checked, roll_cap_scale:+$('#cfg-rollcap')?.value||+$('#cfg-rollscale')?.value||1.0,
+    stations:{...ST}, chargers:[...CH]};
+}
+$('#cfg-scenario').onchange=e=>{
+  if(e.target.value!=='custom'){
+    ST={...B0_ST}; CH=[...B0_CH];
+    $('#cfg-robots').value=180; $('#cfg-wip').value=6; $('#cfg-lday').value=2; $('#cfg-lnight').value=0;
+    $('#cfg-splicer').checked=false; $('#cfg-gripper').checked=false; $('#cfg-dockrelax').checked=false;
+    buildGrids(); capexLive();
+  }};
+['cfg-robots','cfg-wip','cfg-lday','cfg-lnight','cfg-gripper','cfg-splicer'].forEach(id=>$('#'+id).addEventListener('input',capexLive));
+$('#btn-savecfg').onclick=async()=>{
+  const d=extraFromCFG(); d.name=$('#cfg-name').value.trim()||'my_config'; d.scenario=$('#cfg-scenario').value;
+  await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  loadCfgList();};
+async function loadCfgList(){
+  const m=await(await fetch('/api/config')).json();
+  $('#cfg-load').innerHTML='<option value="">— 저장된 설정 —</option>'+Object.keys(m).map(k=>`<option>${k}</option>`).join('');}
+$('#btn-loadcfg').onclick=()=>{
+  const k=$('#cfg-load').value; if(!k)return;
+  fetch('/api/config').then(r=>r.json()).then(m=>{const d=m[k]; if(!d)return;
+    $('#cfg-robots').value=d.n_robots; $('#cfg-wip').value=d.wip; $('#cfg-lday').value=d.labor_day; $('#cfg-lnight').value=d.labor_night;
+    $('#cfg-splicer').checked=!!d.splicer; $('#cfg-gripper').checked=!!d.gripper; $('#cfg-dockrelax').checked=!!d.dock_relaxed;
+    ST={...d.stations}; CH=[...(d.chargers||[])]; buildGrids(); capexLive();});};
+
+/* ===== F3 ===== */
+function fillSelect(sel,def){ const el=$(sel); if(!el)return; const cur=el.value;
+  el.innerHTML=RUNS.map(r=>`<option>${r.name}</option>`).join('');
+  if(def&&RUNS.some(r=>r.name===def)) el.value=def; else if(cur&&RUNS.some(r=>r.name===cur)) el.value=cur;}
+function renderRunsTable(){
+  if(!RUNS.length){$('#runs-table').innerHTML='<div class="muted">실행 없음</div>';return;}
+  $('#runs-table').innerHTML='<table><tr><th>실행</th><th class="num">eligible</th><th class="num">완료</th><th class="num">미처리</th><th class="num">예외</th><th class="num">피크일(11/11)</th><th class="num">W4</th><th class="num">CAPEX</th><th>구성</th><th></th></tr>'+
+    RUNS.map(r=>{const pk=r.rates&&r.rates['2026-11-11']!=null?r.rates['2026-11-11']+'%':'—';
+      const cfg=[r.config.n_robots+'대', 'WIP'+r.config.wip, r.config.dock_relaxed?'도킹완화':'', r.config.splicer?'스플라이서':'', r.config.gripper?'그리퍼':''].filter(Boolean).join(', ');
+      const cls=(r.waves&&r.waves.W4)!=null?(r.waves.W4>=99?'b-ok':(r.waves.W4>=95?'b-warn':'b-bad')):'';
+      return `<tr><td><b>${r.name}</b></td><td class="num">${fN(r.eligible)}</td><td class="num">${fN(r.completed)}</td><td class="num">${fN(r.undone)}</td><td class="num">${fN(r.exceptions)}</td><td class="num">${pk}</td><td class="num"><span class="badge ${cls}">${r.waves?r.waves.W4+'%':'—'}</span></td><td class="num">${r.capex?r.capex.capex:'—'}</td><td class="muted">${cfg}</td><td><button class="btn gray" onclick="jumpKpi('${r.name}')">KPI</button> <button class="btn gray" onclick="jumpAnim('${r.name}')">애니</button></td></tr>`;}).join('')+'</table>';
+}
+window.jumpKpi=n=>{$$('#tabs button')[4].click(); $('#kpi-run').value=n; $('#kpi-load').click();};
+window.jumpAnim=n=>{$$('#tabs button')[3].click(); $('#anim-run').value=n; $('#anim-load').click();};
+$('#btn-run').onclick=async()=>{
+  const name=($('#run-name').value.trim()||'run'+(Date.now()%10000));
+  const body={name, scenario:$('#run-scenario').value};
+  if($('#run-usecfg').checked) body.extra=extraFromCFG();
+  $('#run-log').textContent='실행 요청 중…';
+  try{
+    const r=await(await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+    const iv=setInterval(async()=>{
+      const j=await(await fetch('/api/job/'+r.job)).json();
+      $('#run-log').textContent=j.log||'실행 중…';
+      if(j.done){clearInterval(iv); loadRuns();}
+    },3000);
+  }catch(e){$('#run-log').textContent='오류: '+e;}
+};
+
+/* ===== 차트 헬퍼(SVG) ===== */
+function fmtY(v){ if(Math.abs(v)>=1e6) return (v/1e6).toFixed(1)+'M'; if(Math.abs(v)>=1e4) return (v/1e4).toFixed(0)+'만'; if(Math.abs(v)>=1000) return (v/1000).toFixed(1)+'k'; return Math.round(v*10)/10;}
+function barChart(el,labels,series,opts={}){
+  el.innerHTML=''; const W=Math.max(el.clientWidth||420,300), H=opts.h||210, pad={l:40,r:10,t:12,b:24};
+  const n=labels.length||1, bw=(W-pad.l-pad.r)/n, ns=series.length;
+  const vals=series.flatMap(s=>s.values).filter(v=>v!=null);
+  if(!vals.length){el.innerHTML='<div class="muted">데이터 없음</div>';return;}
+  const max=(opts.max!=null?opts.max:Math.max(...vals,1))*1.06, min=0;
+  let svg=`<svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+  for(let i=0;i<=4;i++){const y=pad.t+(H-pad.t-pad.b)*i/4;
+    svg+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="#242d3a"/><text x="2" y="${y+4}">${fmtY(max-(max)*i/4)}</text>`;}
+  series.forEach((s,si)=>{ s.values.forEach((v,i)=>{ if(v==null)return;
+    const x=pad.l+bw*i+bw*0.1+si*(bw*0.8/ns), w=bw*0.8/ns;
+    const h=(H-pad.t-pad.b)*v/max;
+    svg+=`<rect x="${x}" y="${H-pad.b-h}" width="${w}" height="${Math.max(h,0.5)}" fill="${s.color}" rx="2"><title>${labels[i]} ${s.name}: ${fN(v)}</title></rect>`;});});
+  const step=Math.max(1,Math.ceil(n/14));
+  labels.forEach((l,i)=>{ if(i%step)return;
+    svg+=`<text x="${pad.l+bw*i+bw/2}" y="${H-6}" text-anchor="middle">${l}</text>`;});
+  svg+='</svg>'; el.innerHTML=svg;
+}
+function lineChart(el,labels,series,opts={}){
+  el.innerHTML=''; const W=Math.max(el.clientWidth||420,300), H=opts.h||210, pad={l:40,r:10,t:12,b:24};
+  const n=labels.length||1;
+  const vals=series.flatMap(s=>s.values).filter(v=>v!=null);
+  if(!vals.length){el.innerHTML='<div class="muted">데이터 없음</div>';return;}
+  const max=Math.max(...vals)*1.06, min=Math.min(0,...vals);
+  const X=i=>pad.l+(W-pad.l-pad.r)*i/Math.max(n-1,1), Y=v=>H-pad.b-(H-pad.t-pad.b)*(v-min)/(max-min||1);
+  let svg=`<svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+  for(let i=0;i<=4;i++){const y=pad.t+(H-pad.t-pad.b)*i/4;
+    svg+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="#242d3a"/><text x="2" y="${y+4}">${fmtY(max-(max-min)*i/4)}</text>`;}
+  series.forEach(s=>{ let d=''; s.values.forEach((v,i)=>{ if(v==null)return; d+=(d?' L':'M')+X(i)+' '+Y(v);});
+    svg+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6"><title>${s.name}</title></path>`;});
+  const step=Math.max(1,Math.ceil(n/14));
+  labels.forEach((l,i)=>{ if(i%step)return; svg+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${l}</text>`;});
+  svg+='</svg>'; el.innerHTML=svg;
+}
+
+/* ===== F5 ===== */
+$('#kpi-load').onclick=()=>loadKpi($('#kpi-run').value);
+async function loadKpi(name){
+  if(!name)return;
+  const k=await(await fetch('/api/run/'+name+'/kpi')).json();
+  const waves=k.on_time_by_wave||{}, days=k.on_time_by_day||{};
+  const worst=Math.min(...Object.values(days).map(v=>v.rate).filter(v=>v!=null));
+  const hd=Object.values(k.hourly_done||{}), peak=hd.length?Math.max(...hd):null;
+  $('#kpi-cards').innerHTML=
+    `<div class="kpi"><div class="v">${fN(k.completed)}</div><div class="l">완료 / ${fN(k.eligible)}</div></div>`+
+    `<div class="kpi"><div class="v" style="color:${k.undone?'var(--bad)':'var(--ok)'}">${fN(k.undone)}</div><div class="l">미처리(백로그)</div></div>`+
+    `<div class="kpi"><div class="v">${fN(k.exceptions)}</div><div class="l">예외 전환</div></div>`+
+    `<div class="kpi"><div class="v" style="color:${worst<99?'var(--warn)':'var(--ok)'}">${fP(worst)}</div><div class="l">최악 일자 정시율</div></div>`+
+    `<div class="kpi"><div class="v">${fP((waves.W4||{}).rate)}</div><div class="l">W4 정시율</div></div>`+
+    `<div class="kpi"><div class="v">${fN(peak)}</div><div class="l">피크 처리량(건/h, 공칭 6,000)</div></div>`;
+  barChart($('#ch-day'),Object.keys(days),[{name:'정시율',color:'#4da3ff',values:Object.values(days).map(v=>v.rate)}],{max:100});
+  barChart($('#ch-wave'),Object.keys(waves),[{name:'정시율',color:'#3ecf8e',values:Object.values(waves).map(v=>v.rate)}],{max:100});
+  const s=await(await fetch('/api/run/'+name+'/series')).json();
+  if(s.hourly_arr){
+    const hs=Object.keys(s.hourly_arr).map(Number).sort((a,b)=>a-b);
+    const lbl=hs.map(h=>clockStr(h*3600).slice(0,8));
+    lineChart($('#ch-hourly'),lbl,[
+      {name:'유입',color:'#4da3ff',values:hs.map(h=>{const a=s.hourly_arr[String(h)];return a==null?null:a-(s.hourly_arr[String(h-1)]||0);})},
+      {name:'처리',color:'#3ecf8e',values:hs.map(h=>{const a=s.hourly_done[String(h)];return a==null?null:a-(s.hourly_done[String(h-1)]||0);})}]);
+    lineChart($('#ch-backlog'),lbl,[
+      {name:'백로그',color:'#f5b944',values:hs.map(h=>s.hourly_backlog[String(h)])},
+      {name:'지연백로그',color:'#ff6b6b',values:hs.map(h=>s.hourly_late_backlog[String(h)])}]);
+    const st=s.hourly_state||{};
+    const hs2=Object.keys(st).map(Number).sort((a,b)=>a-b);
+    lineChart($('#ch-queue'),hs2.map(h=>clockStr(h*3600).slice(0,8)),[{name:'스테이션 대기 합계',color:'#b07cff',values:hs2.map(h=>Object.values(st[h].stations||{}).reduce((a,x)=>a+(x.waitq||0),0))}]);
+  }
+  const rob=k.robot_states_sec||{}, rt=Object.values(rob).reduce((a,b)=>a+b,0)||1;
+  const map={work:'작업',idle:'유휴',charge:'충전',fault:'고장'};
+  barChart($('#ch-robot'),Object.keys(rob).map(x=>map[x]||x),[{name:'비율%',color:'#3ecf8e',values:Object.keys(rob).map(x=>+(100*rob[x]/rt).toFixed(1))}],{max:100});
+  const arm=k.arm_states_by_slot||{};
+  const slots=Object.keys(arm).sort();
+  const amap={work:'작업',supply:'공급대기',bagwait:'bag대기',idle:'유휴',stop:'정지'};
+  const acol={work:'#3ecf8e',supply:'#ff6b6b',bagwait:'#f5b944',idle:'#5b6b7d',stop:'#b07cff'};
+  barChart($('#ch-arm'),slots,Object.keys(amap).filter(stt=>slots.some(sl=>(arm[sl]||{})[stt]!=null)).map(stt=>({
+    name:amap[stt],color:acol[stt]||'#888',values:slots.map(sl=>{const d=arm[sl]||{};const tt=Object.values(d).reduce((a,b)=>a+b,0)||1;return +(100*(d[stt]||0)/tt).toFixed(1);})})),{max:100});
+  const c=k.counts||{};
+  barChart($('#ch-stops'),['잼','롤교체','패드교체','로봇고장','로봇팔고장'],[{name:'건수',color:'#f5b944',values:[c.jams,c.roll_changes,c.pad_changes,c.robot_faults,c.arm_faults]}]);
+}
+
+/* ===== F6 ===== */
+function renderCmpPicks(){
+  $('#cmp-picks').innerHTML=RUNS.map(r=>`<label class="fld"><input type="checkbox" value="${r.name}" class="cmpck"> ${r.name}</label>`).join('');
+}
+$('#cmp-refresh').onclick=loadRuns;
+$('#btn-compare').onclick=async()=>{
+  const names=$$('.cmpck').filter(c=>c.checked).map(c=>c.value);
+  if(names.length<2){$('#cmp-table').innerHTML='<div class="muted">2개 이상 선택하세요</div>';return;}
+  const rows=await(await fetch('/api/compare?names='+names.join(','))).json();
+  $('#cmp-table').innerHTML='<table><tr><th>실행</th><th class="num">완료</th><th class="num">미처리</th><th class="num">예외</th><th class="num">최악 일자</th><th class="num">W4</th><th class="num">CAPEX</th><th class="num">OPEX/년</th><th class="num">bag비/년</th><th>구성</th></tr>'+
+    rows.map(r=>`<tr><td><b>${r.name}</b></td><td class="num">${fN(r.completed)}</td><td class="num">${fN(r.undone)}</td><td class="num">${fN(r.exceptions)}</td><td class="num">${fP(r.ot_min_day)}</td><td class="num">${fP((r.wave_rates||{}).W4)}</td><td class="num">${r.capex.capex}${r.capex.ok?'':' <span class="badge b-bad">초과</span>'}</td><td class="num">${r.capex.opex_y}</td><td class="num">${r.bag_cost_y}</td><td class="muted">${r.config.n_robots}대/WIP${r.config.wip}${r.config.dock_relaxed?'/도킹완화':''}${r.config.splicer?'/스플라이서':''}${r.config.gripper?'/그리퍼':''}</td></tr>`).join('')+'</table>';
+  barChart($('#ch-cmp-ot'),rows.map(r=>r.name),[{name:'최악 일자 %',color:'#4da3ff',values:rows.map(r=>r.ot_min_day)}],{max:100});
+  barChart($('#ch-cmp-capex'),rows.map(r=>r.name),[{name:'CAPEX',color:'#f5b944',values:rows.map(r=>r.capex.capex)}],{max:470});
+};
+
+/* ===== F7 ===== */
+$('#rep-load').onclick=async()=>{
+  const name=$('#rep-run').value; if(!name)return;
+  const r=await(await fetch('/api/report/'+name)).json();
+  $('#rep-out').innerHTML=
+    `<div class="kpi-row">
+      <div class="kpi"><div class="v">${r.peak_uph!=null?fN(r.peak_uph):'—'}</div><div class="l">피크 처리량(건/h) vs 벤더 공칭 6,000</div></div>
+      <div class="kpi"><div class="v">${fP(r.worst_day_rate)}</div><div class="l">최악 일자 정시율</div></div>
+      <div class="kpi"><div class="v">${fN(r.late_orders)}</div><div class="l">지연 주문(1주)</div></div>
+      <div class="kpi"><div class="v">${(r.robot_util.work||0)}%</div><div class="l">로봇 작업률</div></div>
+     </div>
+     <h3>병목 판정 근거</h3>
+     <div class="note">로봇팔 상태: ${Object.entries(r.arm_util).map(([k,v])=>`${({work:'작업',supply:'공급대기',bagwait:'bag대기',idle:'유휴',stop:'정지'})[k]||k} ${v}%`).join(' · )} —
+       공급대기(로봇/빈 공급 지연)가 지배적이면 도킹 규칙·포트·배정이 병목, 작업률이 지배적이면 로봇팔 처리용량이 병목.</div>
+     <h3>리스크 레지스터</h3>
+     <table><tr><th>ID</th><th>발생 조건</th><th>정량 영향</th><th>조기 경보</th><th>대응</th></tr>
+     ${r.risks.map(x=>`<tr><td>${x.id}</td><td>${x['조건']}</td><td>${x['영향']}</td><td>${x['조기경보']}</td><td>${x['대응']}</td></tr>`).join('')}</table>`;
+};
+
+/* ===== F4: Three.js ===== */
+let renderer,scene,camera,robotMesh,robotsBuilt=0,segs=[],byRobot=new Map(),evSt={},t0w=216000,win=1800,tc=0,playing=false,speed=10,dragging=false,lastT=0,ptrs=[];
+let cam={yaw:2.6,pitch:0.55,dist:70,tx:24,ty:3,tz:40};
+function init3d(){
+  const box=$('#anim3d');
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(box.clientWidth,box.clientHeight);
+  box.appendChild(renderer.domElement);
+  scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a0d12);
+  camera=new THREE.PerspectiveCamera(50,box.clientWidth/box.clientHeight,0.1,600);
+  scene.add(new THREE.AmbientLight(0xffffff,0.7));
+  const dl=new THREE.DirectionalLight(0xffffff,0.6); dl.position.set(30,60,20); scene.add(dl);
+  const grid=new THREE.GridHelper(140,70,0x24304a,0x18202e); grid.position.set(24,0,45); scene.add(grid);
+  // 마우스 오빗
+  let dn=false,px=0,py=0;
+  box.addEventListener('mousedown',e=>{dn=true;px=e.clientX;py=e.clientY;});
+  window.addEventListener('mouseup',()=>dn=false);
+  box.addEventListener('mousemove',e=>{if(!dn)return;
+    cam.yaw-=(e.clientX-px)*0.006; cam.pitch=Math.min(1.4,Math.max(0.12,cam.pitch+(e.clientY-py)*0.004));
+    px=e.clientX;py=e.clientY;});
+  box.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.min(220,Math.max(12,cam.dist+e.deltaY*0.06));},{passive:false});
+  updateCam(); window.addEventListener('resize',resize3d);
+  requestAnimationFrame(loop);
+}
+function resize3d(){ if(!renderer)return; const box=$('#anim3d');
+  renderer.setSize(box.clientWidth,box.clientHeight); camera.aspect=box.clientWidth/box.clientHeight; camera.updateProjectionMatrix();}
+function updateCam(){
+  camera.position.set(cam.tx+cam.dist*Math.cos(cam.pitch)*Math.sin(cam.yaw),cam.ty+cam.dist*Math.sin(cam.pitch),cam.tz+cam.dist*Math.cos(cam.pitch)*Math.cos(cam.yaw));
+  camera.lookAt(cam.tx,cam.ty,cam.tz);}
+let layoutBuilt=false;
+async function loadLayout(){
+  if(layoutBuilt)return; layoutBuilt=true;
+  const L=await(await fetch('/api/bins')).json();
+  const g1=new THREE.BoxGeometry(0.5,0.42,0.55), g2=new THREE.BoxGeometry(0.4,0.3,0.45);
+  const mk=(arr,color,geo,op)=>{const m=new THREE.MeshLambertMaterial({color,transparent:op<1,opacity:op});
+    const im=new THREE.InstancedMesh(geo,m,arr.length); const d=new THREE.Object3D();
+    arr.forEach((p,i)=>{d.position.set(p[0],p[2],p[1]);d.updateMatrix();im.setMatrixAt(i,d.matrix);});
+    im.instanceMatrix.needsUpdate=true; scene.add(im); return im;};
+  mk(L.empty,0x1b2431,g2,0.5); mk(L.bins,0xb98a2e,g1,1);
+  // 스테이션·충전기
+  stMeshes={};
+  Object.entries(L.stations).forEach(([s,p])=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(2.0,1.1,1.2),new THREE.MeshLambertMaterial({color:0x5b6b7d}));
+    m.position.set(p[0],0.55,p[1]); scene.add(m); stMeshes[s]=m;});
+  chMeshes={};
+  Object.entries(L.chargers).forEach(([c,p])=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.18,1.0),new THREE.MeshLambertMaterial({color:0x24486e}));
+    m.position.set(p[0],0.09,p[1]); scene.add(m); chMeshes[c]=m;});
+}
+let stMeshes={},chMeshes={},stOverlay=null;
+function buildRobots(n){
+  if(robotMesh&&robotsBuilt===n)return; robotsBuilt=n;
+  if(robotMesh)scene.remove(robotMesh);
+  const g=new THREE.BoxGeometry(0.72,0.4,0.72);
+  robotMesh=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:0xffffff}),n);
+  robotMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);
+  ptrs=new Array(n+1).fill(0);
+  scene.add(robotMesh);
+}
+$('#anim-load').onclick=async()=>{
+  await loadLayout();
+  const run=$('#anim-run').value; if(!run){alert('실행이 없습니다. 먼저 ③ 실행에서 시뮬레이션을 돌리세요.');return;}
+  t0w=+$('#anim-t0').value; win=+$('#anim-win').value;
+  $('#anim-info').innerHTML='<span class="spin"></span> 구간 데이터 로딩…';
+  const [sg,ev]=await Promise.all([
+    fetch(`/api/run/${run}/segments?t0=${t0w}&t1=${t0w+win}`).then(r=>r.json()),
+    fetch(`/api/run/${run}/events?t0=${t0w-300}&t1=${t0w+win}`).then(r=>r.json())]);
+  if(sg.error){$('#anim-info').textContent=sg.error;return;}
+  segs=sg.segments; buildRobots(Math.max(sg.n_robots,1));
+  byRobot=new Map();
+  for(const s of segs){ if(!byRobot.has(s[0]))byRobot.set(s[0],[]); byRobot.get(s[0]).push(s);}
+  for(const a of byRobot.values()) a.sort((x,y)=>x[1]-y[1]);
+  ptrs=new Array(robotsBuilt+1).fill(0);
+  // 스테이션 정지 구간
+  evSt={};
+  for(const e of ev.events){ (evSt[e[1]]=evSt[e[1]]||[]).push(e);}
+  for(const a of Object.values(evSt)) a.sort((x,y)=>x[0]-y[0]);
+  stopIv={};
+  for(const [s,a] of Object.entries(evSt)){
+    const iv=[]; let open=null;
+    for(const e of a){ const on=['jam','afault','pad','roll_empty'].includes(e[2]);
+      const off=['jam_off','afault_off','pad_off','roll_off'].includes(e[2]);
+      if(on&&open==null)open=e[0]; if(off&&open!=null){iv.push([open,e[0]]);open=null;} }
+    if(open!=null)iv.push([open,1e12]);
+    stopIv[s]=iv;}
+  tc=0; $('#anim-slider').max=win; $('#anim-slider').value=0;
+  $('#anim-info').textContent=`${run} · 구간 ${clockStr(t0w)} ~ ${clockStr(t0w+win)} · 세그먼트 ${fN(sg.n)}건${sg.trunc?'(일부 생략)':''}`;
+  playing=true;
+};
+let stopIv={};
+function stState(slot,t){
+  for(const [a,b] of (stopIv[slot]||[])) if(t>=a&&t<b) return 'stop';
+  const a=evSt[slot]||[];
+  for(let i=a.length-1;i>=0&&a[i][0]>t-15;i--) if(a[i][2]==='dock') return 'work';
+  for(let i=a.length-1;i>=0&&a[i][0]>t-90;i--) return 'wait';
+  return 'idle';
+}
+function loop(ts){
+  requestAnimationFrame(loop);
+  if(!renderer)return;
+  const dt=(ts-lastT)/1000; lastT=ts;
+  if(playing&&segs.length){ tc+=dt*speed; if(tc>win){tc=win;playing=false;} $('#anim-slider').value=tc; }
+  const t=t0w+tc;
+  $('#anim-clock').textContent=clockStr(t)+(playing?' ▶':' ❚❚');
+  if(robotMesh&&segs.length){
+    const d=new THREE.Object3D(), col=new THREE.Color();
+    for(let k=1;k<=robotsBuilt;k++){
+      const arr=byRobot.get(k); let x=1.2+((k-1)%20)*2.4, y=0, z=0, cstate=0;
+      if(arr){ let p=ptrs[k];
+        while(p<arr.length&&arr[p][2]<t)p++;
+        if(p>0&&ptrs[k]!==p)ptrs[k]=p;
+        const s0=arr[Math.max(0,Math.min(p-1,arr.length-1))];
+        if(s0&&s0[2]>=t){ x=s0[3];y=s0[4];z=s0[5];cstate=-1; }        // 아직 시작 전: 시작점
+        else if(s0){ const q=arr[p]||s0; const a=(t-s0[2])/Math.max(q[2]-s0[2],1e-6);
+          x=s0[3]+(q[3]-s0[3])*a; y=s0[4]+(q[4]-s0[4])*a; z=s0[5]+(q[5]-s0[5])*a; cstate=s0[9]; }
+      }
+      d.position.set(x,z+0.22,y); d.updateMatrix(); robotMesh.setMatrixAt(k-1,d.matrix);
+      if(cstate===1)col.setHex(0x3ecf8e); else if(cstate===2)col.setHex(0x4da3ff); else col.setHex(0x5b6b7d);
+      robotMesh.instanceColor.setXYZ(k-1,col.r,col.g,col.b);
+    }
+    robotMesh.instanceMatrix.needsUpdate=true; robotMesh.instanceColor.needsUpdate=true;
+  }
+  // 스테이션 색
+  for(const [s,m] of Object.entries(stMeshes)){
+    const st=stState(s,t);
+    m.material.color.setHex(st==='stop'?0xff6b6b:(st==='work'?0xb07cff:(st==='wait'?0x8a6bbf:0x394455)));
+  }
+  updateCam(); renderer.render(scene,camera);
+}
+$('#anim-play').onclick=()=>{playing=true;};
+$('#anim-pause').onclick=()=>{playing=false;};
+$('#anim-speed').onchange=e=>{speed=+e.target.value;};
+$('#anim-slider').addEventListener('input',e=>{playing=false;tc=+e.target.value;});
+
+/* ===== 부팅 ===== */
+buildGrids(); capexLive(); loadDiag(); loadRuns(); loadCfgList(); init3d();
+window.addEventListener('resize',()=>{});
+</script>
