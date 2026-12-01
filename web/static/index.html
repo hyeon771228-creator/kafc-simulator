@@ -256,7 +256,11 @@ function clockStr(t){const day=Math.floor(t/86400), s=Math.round(t%86400);
 $$('#tabs button').forEach(b=>b.onclick=()=>{
   $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
   $$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+b.dataset.t));
-  if(b.dataset.t==='anim') resize3d();
+  if(b.dataset.t==='anim'){
+    if(!renderer) init3d();
+    resize3d();
+    if(!segs.length && RUNS.length && !animAuto){ animAuto=true; setTimeout(()=>{const b2=$('#anim-load'); if(b2) b2.click();},50); }
+  }
 });
 
 /* ===== F1 ===== */
@@ -506,6 +510,7 @@ $('#rep-load').onclick=async()=>{
 };
 
 /* ===== F4: Three.js ===== */
+let animAuto=false;
 let renderer,scene,camera,robotMesh,robotsBuilt=0,segs=[],byRobot=new Map(),evSt={},t0w=216000,win=1800,tc=0,playing=false,speed=10,dragging=false,lastT=0,ptrs=[];
 let cam={yaw:2.6,pitch:0.55,dist:70,tx:24,ty:3,tz:40};
 function init3d(){
@@ -530,7 +535,9 @@ function init3d(){
   requestAnimationFrame(loop);
 }
 function resize3d(){ if(!renderer)return; const box=$('#anim3d');
-  renderer.setSize(box.clientWidth,box.clientHeight); camera.aspect=box.clientWidth/box.clientHeight; camera.updateProjectionMatrix();}
+  const w=box.clientWidth||960, h=box.clientHeight||560;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+  if(scene) renderer.render(scene,camera);}
 function updateCam(){
   camera.position.set(cam.tx+cam.dist*Math.cos(cam.pitch)*Math.sin(cam.yaw),cam.ty+cam.dist*Math.sin(cam.pitch),cam.tz+cam.dist*Math.cos(cam.pitch)*Math.cos(cam.yaw));
   camera.lookAt(cam.tx,cam.ty,cam.tz);}
@@ -643,5 +650,5 @@ window.addEventListener('error',e=>{const b=document.getElementById('errbox')||(
 
 /* ===== 부팅 ===== */
 buildGrids(); capexLive(); loadDiag(); loadRuns(); loadCfgList(); init3d();
-window.addEventListener('resize',()=>{});
+window.addEventListener('resize',()=>{ if(renderer) resize3d(); });
 </script>
