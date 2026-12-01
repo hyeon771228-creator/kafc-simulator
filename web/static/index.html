@@ -162,7 +162,7 @@ svg text{font-size:11px;fill:var(--tx2)}
     <div class="animctl">
       <label class="fld">실행 <select id="anim-run"></select></label>
       <label class="fld">시작 시각(초) <input type="number" id="anim-t0" value="216000" step="900" style="width:110px"></label>
-      <label class="fld">윈도우(초) <select id="anim-win"><option>600</option><option selected>1800</option><option>3600</option></select></label>
+      <label class="fld">윈도우(초) <input type="number" id="anim-win" value="1800" min="120" max="21600" step="60" style="width:110px"></label> <span class="muted" style="font-size:11px">120~21600초 자유입력 (빠른선택: <a href="#" data-w="600">600</a>·<a href="#" data-w="1800">1800</a>·<a href="#" data-w="3600">3600</a>·<a href="#" data-w="7200">7200</a>)</span>
       <button class="btn" id="anim-load">구간 불러오기</button>
       <span class="muted" id="anim-info"></span>
     </div>
@@ -641,6 +641,7 @@ function loop(ts){
   }
   updateCam(); renderer.render(scene,camera);
 }
+document.querySelectorAll('a[data-w]').forEach(a=>a.onclick=e=>{e.preventDefault();$('#anim-win').value=a.dataset.w;});
 $('#anim-play').onclick=()=>{playing=true;};
 $('#anim-pause').onclick=()=>{playing=false;};
 $('#anim-speed').onchange=e=>{speed=+e.target.value;};
