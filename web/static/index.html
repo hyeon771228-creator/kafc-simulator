@@ -278,6 +278,7 @@ function kvTable(rows,cols){ if(!rows||!rows.length) return '<div class="muted">
 async function loadDiag(){
   try{
     const d=await(await fetch('/api/diagnosis')).json();
+    if(d && d.error){ $('#val-status').textContent='아직 검증 결과 없음 — [검증 실행] 버튼을 누르세요'; return; }
     const keyNum=(o)=>Object.entries(o||{}).filter(([k,v])=>typeof v==='number');
     const cards=[];
     const pick=['total_lines','total_orders','valid_orders','eligible_orders','auto_orders','coverage','pre_exc','cancel'];
@@ -497,7 +498,7 @@ $('#rep-load').onclick=async()=>{
       <div class="kpi"><div class="v">${(r.robot_util.work||0)}%</div><div class="l">로봇 작업률</div></div>
      </div>
      <h3>병목 판정 근거</h3>
-     <div class="note">로봇팔 상태: ${Object.entries(r.arm_util).map(([k,v])=>`${({work:'작업',supply:'공급대기',bagwait:'bag대기',idle:'유휴',stop:'정지'})[k]||k} ${v}%`).join(' · )} —
+     <div class="note">로봇팔 상태: ${Object.entries(r.arm_util).map(([k,v])=>`${({work:'작업',supply:'공급대기',bagwait:'bag대기',idle:'유휴',stop:'정지'})[k]||k} ${v}%`).join(' · ')}) —
        공급대기(로봇/빈 공급 지연)가 지배적이면 도킹 규칙·포트·배정이 병목, 작업률이 지배적이면 로봇팔 처리용량이 병목.</div>
      <h3>리스크 레지스터</h3>
      <table><tr><th>ID</th><th>발생 조건</th><th>정량 영향</th><th>조기 경보</th><th>대응</th></tr>
@@ -637,6 +638,8 @@ $('#anim-play').onclick=()=>{playing=true;};
 $('#anim-pause').onclick=()=>{playing=false;};
 $('#anim-speed').onchange=e=>{speed=+e.target.value;};
 $('#anim-slider').addEventListener('input',e=>{playing=false;tc=+e.target.value;});
+
+window.addEventListener('error',e=>{const b=document.getElementById('errbox')||(()=>{const d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;bottom:8px;left:8px;background:#7a1f1f;color:#fff;padding:6px 10px;font-size:12px;z-index:9999';document.body.appendChild(d);return d;})();d.textContent='JS 오류: '+e.message;});
 
 /* ===== 부팅 ===== */
 buildGrids(); capexLive(); loadDiag(); loadRuns(); loadCfgList(); init3d();
