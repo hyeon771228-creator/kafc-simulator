@@ -649,6 +649,20 @@ $('#anim-slider').addEventListener('input',e=>{playing=false;tc=+e.target.value;
 
 window.addEventListener('error',e=>{const b=document.getElementById('errbox')||(()=>{const d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;bottom:8px;left:8px;background:#7a1f1f;color:#fff;padding:6px 10px;font-size:12px;z-index:9999';document.body.appendChild(d);return d;})();d.textContent='JS 오류: '+e.message;});
 
+async function loadRuns(){
+  try{
+    const r=await(await fetch('/api/runs')).json();
+    RUNS=r.map(x=>({name:x.name||x.run, rates:(x.rates||{}), run:x.run||x.name}));
+    fillSelect('#anim-run','ALT4'); fillSelect('#kpi-run','ALT4');
+    const t=$('#runs-table');
+    if(t){ t.innerHTML = RUNS.length ? ('<table><tr><th>실행</th><th>피크일(11/11)</th><th>구성</th></tr>'+
+      RUNS.map(r=>{const pk=r.rates&&r.rates['2026-11-11']!=null?r.rates['2026-11-11']+'%':'—';
+        return `<tr class="runsrow" data-r="${r.name}" style="cursor:pointer"><td><b>${r.name}</b></td><td>${pk}</td><td class="muted">${r.name.startsWith('G35')?'2028 +35.2%':'1주 S2'}</td></tr>`;}).join('')+'</table>') : '<div class="muted">실행 없음</div>';
+      t.querySelectorAll('.runsrow').forEach(row=>row.onclick=()=>jumpAnim(row.dataset.r)); }
+    renderCmpPicks();
+  }catch(e){}
+}
+
 /* ===== 부팅 ===== */
 buildGrids(); capexLive(); loadDiag(); loadRuns(); loadCfgList(); init3d();
 window.addEventListener('resize',()=>{ if(renderer) resize3d(); });
