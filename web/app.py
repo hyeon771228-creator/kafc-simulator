@@ -361,4 +361,12 @@ def report(name):
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=8000, threaded=True)
+    PORT = int(os.environ.get('PORT', sys.argv[sys.argv.index('--port') + 1] if '--port' in sys.argv else 8000))
+    if not os.path.isdir(OUTD) or not os.path.isdir(DATAD):
+        print('[안내] 데이터/실행결과가 없습니다: data/ 폭원본 23종 CSV)와 out/ 실행 결과가 필요합니다.')
+        print('       준비 후:  python3 sim/prep.py && python3 sim/engine.py --scenario S2 --out out/run_S2')
+        print('       (자세한 절차는 README.md 참조)')
+    if not os.path.isdir(os.path.join(OUTD)):
+        os.makedirs(OUTD, exist_ok=True)
+    print(f'* Serving on http://localhost:{PORT}')
+    app.run(host='0.0.0.0', port=PORT, threaded=True)
